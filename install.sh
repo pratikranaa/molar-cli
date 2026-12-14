@@ -64,17 +64,28 @@ case "$ARCH" in
 esac
 
 BINARY_NAME="molar-${PLAT_OS}-${PLAT_ARCH}"
+if [ "$PLAT_OS" = linux ] && [ "$PLAT_ARCH" = x64 ] && awk '
+  /^flags[ \t]*:/ {
+    rows++
+    has_avx2 = 0
+    for (i = 1; i <= NF; i++) if ($i == "avx2") has_avx2 = 1
+    if (!has_avx2) baseline = 1
+  }
+  END { if (rows && baseline) exit 0; exit 1 }
+' /proc/cpuinfo 2>/dev/null; then
+  BINARY_NAME="molar-linux-x64-baseline"
+fi
 INSTALL_NAME="molar"
 
 # ── Resolve version ───────────────────────────────────────────────────────────
 # Unsigned beta releases verified by SHA256SUMS only; every other version needs its cosign signature.
-UNSIGNED_BETAS="v0.3.14 v0.3.15"
+UNSIGNED_BETAS="v0.3.14 v0.3.15 v0.3.16"
 is_unsigned_beta() { case " $UNSIGNED_BETAS " in *" $1 "*) return 0 ;; esac; return 1; }
 
 if [ -z "${VERSION:-}" ]; then
   # The unsigned beta is an explicitly pinned exception; all other versions
   # continue to require the release workflow's Sigstore identity below.
-  VERSION="v0.3.15"
+  VERSION="v0.3.16"
 fi
 
 echo "→ Installing molar $VERSION for ${PLAT_OS}-${PLAT_ARCH}..."
